@@ -1,0 +1,48 @@
+# Build directories
+build/
+release/
+debug/
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+compile_commands.json
+
+# Qt MOC/UIC/RCC
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+*_autogen/
+
+# Compiled objects
+*.obj
+*.o
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+
+# DLLs (runtime)
+*.dll
+
+# Qt user-specific
+*.pro.user
+*.pro.user.*
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.sln
+*.vcxproj*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude
+.claude/
