@@ -2,6 +2,7 @@
 #include "chessboard.h"
 #include <QVector>
 #include <QPoint>
+#include <optional>
 
 struct Move {
     int fromRow, fromCol;
@@ -11,6 +12,7 @@ struct Move {
     bool operator==(const Move& o) const {
         return fromRow==o.fromRow && fromCol==o.fromCol && toRow==o.toRow && toCol==o.toCol;
     }
+    bool isNull() const { return fromRow==0 && fromCol==0 && toRow==0 && toCol==0; }
 };
 
 struct RecordedMove {
@@ -30,6 +32,7 @@ public:
     ChessBoard& getBoard() { return board_; }
 
     QVector<Move> getAllLegalMoves() const;
+    QVector<Move> getAllLegalMovesFor(PieceColor color) const;
     QVector<Move> getLegalMovesForPiece(int row, int col) const;
     QVector<Move> getPseudoLegalMovesAt(const ChessBoard& b, int row, int col) const;
 
@@ -37,7 +40,7 @@ public:
     bool undoMove();
 
     bool isInCheck(PieceColor color) const;
-    bool isCheckmate(PieceColor color);
+    bool isCheckmate(PieceColor color) const;
     bool isGameOver();
     PieceColor getWinner() const { return winner_; }
     QString getMoveNotation(const Move& move) const;
@@ -52,16 +55,15 @@ private:
     bool gameOver_;
     QVector<RecordedMove> moveHistory_;
 
-    QVector<Move> getPseudoLegalMoves(int row, int col) const;
-    QVector<Move> getGeneralMoves(int row, int col) const;
-    QVector<Move> getAdvisorMoves(int row, int col) const;
-    QVector<Move> getElephantMoves(int row, int col) const;
-    QVector<Move> getHorseMoves(int row, int col) const;
-    QVector<Move> getChariotMoves(int row, int col) const;
-    QVector<Move> getCannonMoves(int row, int col) const;
-    QVector<Move> getSoldierMoves(int row, int col) const;
+    QVector<Move> getGeneralMoves(const ChessBoard& b, int row, int col) const;
+    QVector<Move> getAdvisorMoves(const ChessBoard& b, int row, int col) const;
+    QVector<Move> getElephantMoves(const ChessBoard& b, int row, int col) const;
+    QVector<Move> getHorseMoves(const ChessBoard& b, int row, int col) const;
+    QVector<Move> getChariotMoves(const ChessBoard& b, int row, int col) const;
+    QVector<Move> getCannonMoves(const ChessBoard& b, int row, int col) const;
+    QVector<Move> getSoldierMoves(const ChessBoard& b, int row, int col) const;
 
-    bool isMoveSafe(const Move& move) const;
+    bool hasAnyLegalMove(PieceColor color) const;
     bool wouldBeInCheckAfterMove(const Move& move, PieceColor color) const;
     QPoint findGeneral(const ChessBoard& b, PieceColor color) const;
     int countPiecesBetween(const ChessBoard& b, int r1, int c1, int r2, int c2) const;

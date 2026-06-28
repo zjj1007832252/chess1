@@ -5,6 +5,7 @@
 #include <QPushButton>
 #include <QComboBox>
 #include <QMessageBox>
+#include <memory>
 #include "chessgame.h"
 #include "boardwidget.h"
 #include "ai.h"
@@ -14,7 +15,6 @@ class MainWindow : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget* parent = nullptr);
-    ~MainWindow();
 
 private slots:
     void onLocalPlay();
@@ -30,12 +30,13 @@ private:
     QWidget* createGameUI();
     void updateStatus();
     void startAiGame();
+    void showGameOver();
 
-    ChessGame* game_;
+    std::unique_ptr<ChessGame> game_;
     BoardWidget* boardWidget_;
     QStackedWidget* stacked_;
 
-    AI* ai_;
+    std::unique_ptr<AI> ai_;
     PieceColor aiColor_;
     bool aiThinking_;
     int aiDepth_;

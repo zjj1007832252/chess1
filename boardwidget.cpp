@@ -12,6 +12,14 @@ BoardWidget::BoardWidget(ChessGame* game, QWidget* parent)
     updateSize();
 }
 
+void BoardWidget::resetSelection() {
+    selected_ = {-1, -1};
+    legalMoves_.clear();
+    lastMoveFrom = {-1, -1};
+    lastMoveTo = {-1, -1};
+    update();
+}
+
 QSize BoardWidget::sizeHint() const {
     return {cellSize_ * 8 + margin_ * 2, cellSize_ * 9 + margin_ * 2};
 }
@@ -47,10 +55,8 @@ void BoardWidget::paintEvent(QPaintEvent* event) {
 }
 
 void BoardWidget::drawBoard(QPainter& painter) {
-    // 背景
     painter.fillRect(rect(), QColor(220, 180, 100));
 
-    // 棋盘区域
     int boardLeft = margin_ - cellSize_/2;
     int boardTop = margin_ - cellSize_/2;
     int boardRight = margin_ + 8 * cellSize_ + cellSize_/2;
@@ -61,14 +67,12 @@ void BoardWidget::drawBoard(QPainter& painter) {
 
     painter.setPen(QPen(QColor(80, 60, 30), 2));
 
-    // 横线
     for (int r = 0; r < 10; ++r) {
         QPoint p1 = rowColToPixel(r, 0);
         QPoint p2 = rowColToPixel(r, 8);
         painter.drawLine(p1, p2);
     }
 
-    // 竖线
     for (int c = 0; c < 9; ++c) {
         if (c == 0 || c == 8) {
             QPoint p1 = rowColToPixel(0, c);
@@ -84,14 +88,12 @@ void BoardWidget::drawBoard(QPainter& painter) {
         }
     }
 
-    // 九宫格斜线
     painter.setPen(QPen(QColor(80, 60, 30), 1.5));
     painter.drawLine(rowColToPixel(0, 3), rowColToPixel(2, 5));
     painter.drawLine(rowColToPixel(0, 5), rowColToPixel(2, 3));
     painter.drawLine(rowColToPixel(7, 3), rowColToPixel(9, 5));
     painter.drawLine(rowColToPixel(7, 5), rowColToPixel(9, 3));
 
-    // 楚河汉界文字
     QFont font("KaiTi, SimSun, Microsoft YaHei", 22, QFont::Bold);
     painter.setFont(font);
     painter.setPen(QColor(80, 60, 30));
@@ -99,14 +101,12 @@ void BoardWidget::drawBoard(QPainter& painter) {
                      Qt::AlignCenter, "楚 河");
     painter.drawText(rowColToPixel(5, 5).x() - 10, rowColToPixel(5, 5).y() + 8, 120, cellSize_, Qt::AlignCenter, "汉 界");
 
-    // 炮位标记
     int cannonPositions[][2] = {{2,1},{2,7},{7,1},{7,7}};
     for (auto& pos : cannonPositions) {
         QPoint center = rowColToPixel(pos[0], pos[1]);
         int offset = 6;
         int len = 10;
         painter.setPen(QPen(QColor(80, 60, 30), 1.5));
-        // 四角标记
         if (pos[0] > 0) {
             painter.drawLine(center.x()-offset, center.y()-offset-len, center.x()-offset, center.y()-offset);
             painter.drawLine(center.x()-offset-len, center.y()-offset, center.x()-offset, center.y()-offset);
@@ -125,7 +125,6 @@ void BoardWidget::drawBoard(QPainter& painter) {
         }
     }
 
-    // 兵位标记
     int soldierRows[][2] = {{3,0},{3,2},{3,4},{3,6},{3,8},
                                {6,0},{6,2},{6,4},{6,6},{6,8}};
     for (auto& pos : soldierRows) {
@@ -146,7 +145,6 @@ void BoardWidget::drawBoard(QPainter& painter) {
         }
     }
 
-    // 外框加粗
     painter.setPen(QPen(QColor(60, 40, 20), 4));
     painter.drawRect(boardLeft, boardTop, boardRight - boardLeft, boardBottom - boardTop);
 }
@@ -167,18 +165,15 @@ void BoardWidget::drawPiece(QPainter& painter, int row, int col, const ChessPiec
     QPoint center = rowColToPixel(row, col);
     int radius = cellSize_ / 2 - 4;
 
-    // 阴影
     painter.save();
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(0, 0, 0, 40));
     painter.drawEllipse(center.x() + 2, center.y() + 3, radius * 2, radius * 2);
     painter.restore();
 
-    // 棋子底色
     QColor fillColor(255, 248, 230);
     painter.setBrush(fillColor);
 
-    // 棋子边框
     QColor borderColor;
     if (piece.getColor() == PieceColor::Red) {
         borderColor = QColor(180, 20, 20);
@@ -189,12 +184,10 @@ void BoardWidget::drawPiece(QPainter& painter, int row, int col, const ChessPiec
 
     painter.drawEllipse(center.x() - radius, center.y() - radius, radius * 2, radius * 2);
 
-    // 内圈装饰
     painter.setPen(QPen(borderColor, 1));
     painter.drawEllipse(center.x() - radius + 5, center.y() - radius + 5,
                         (radius - 5) * 2, (radius - 5) * 2);
 
-    // 棋子文字
     QFont font("KaiTi, SimSun, Microsoft YaHei", 26, QFont::Bold);
     painter.setFont(font);
     painter.setPen(borderColor);
@@ -282,9 +275,7 @@ void BoardWidget::mousePressEvent(QMouseEvent* event) {
     const auto& board = game_->getBoard();
     auto piece = board.getPiece(pos.x(), pos.y());
 
-    // 如果已经选中了棋子
     if (selected_.x() >= 0) {
-        // 点击的是合法走法的目标位置
         for (auto& m : legalMoves_) {
             if (m.toRow == pos.x() && m.toCol == pos.y()) {
                 Move theMove(selected_.x(), selected_.y(), pos.x(), pos.y());
@@ -298,26 +289,22 @@ void BoardWidget::mousePressEvent(QMouseEvent* event) {
                 return;
             }
         }
-        // 点击的是另一个己方棋子，切换选择
         if (piece.getColor() == game_->getCurrentTurn()) {
             selected_ = pos;
             updateLegalHints();
             update();
             return;
         }
-        // 点击非法位置，取消选择
         selected_ = {-1, -1};
         legalMoves_.clear();
         update();
         return;
     }
 
-    // 没有选中棋子
     if (piece.isEmpty() || piece.getColor() != game_->getCurrentTurn()) {
         return;
     }
 
-    // 选中棋子
     selected_ = pos;
     updateLegalHints();
     update();
@@ -326,8 +313,4 @@ void BoardWidget::mousePressEvent(QMouseEvent* event) {
 void BoardWidget::updateLegalHints() {
     if (selected_.x() < 0) return;
     legalMoves_ = game_->getLegalMovesForPiece(selected_.x(), selected_.y());
-}
-
-void BoardWidget::mouseMoveEvent(QMouseEvent* event) {
-    Q_UNUSED(event);
 }

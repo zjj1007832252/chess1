@@ -9,12 +9,11 @@ ChessBoard::ChessBoard() {
 }
 
 void ChessBoard::initBoard() {
-    // 清空棋盘
     for (int i = 0; i < 10; ++i)
         for (int j = 0; j < 9; ++j)
             board_[i][j] = ChessPiece();
 
-    // 黑方（上方）
+    // Black (top)
     place(0, 0, PieceType::Chariot,  PieceColor::Black);
     place(0, 1, PieceType::Horse,    PieceColor::Black);
     place(0, 2, PieceType::Elephant, PieceColor::Black);
@@ -32,7 +31,7 @@ void ChessBoard::initBoard() {
     place(3, 6, PieceType::Soldier,  PieceColor::Black);
     place(3, 8, PieceType::Soldier,  PieceColor::Black);
 
-    // 红方（下方）
+    // Red (bottom)
     place(9, 0, PieceType::Chariot,  PieceColor::Red);
     place(9, 1, PieceType::Horse,    PieceColor::Red);
     place(9, 2, PieceType::Elephant, PieceColor::Red);
@@ -129,14 +128,16 @@ void ChessBoard::restore(const ChessBoard& other) {
 
 void ChessBoard::printBoard() const {
     for (int r = 0; r < 10; ++r) {
+        QString line;
         for (int c = 0; c < 9; ++c) {
             auto p = board_[r][c];
             if (p.isEmpty()) {
-                // qDebug() << "  · ";
+                line += " . ";
             } else {
-                // qDebug() << p.getChar().toUtf8().constData();
+                line += " " + p.getChar() + " ";
             }
         }
+        qDebug().noquote() << line;
     }
 }
 

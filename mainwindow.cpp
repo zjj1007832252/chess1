@@ -13,22 +13,17 @@
 #include <QDialog>
 #include <QPushButton>
 #include <QLabel>
+
 MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent), game_(new ChessGame()), stacked_(new QStackedWidget(this)), ai_(nullptr),
-      aiColor_(PieceColor::Black), aiThinking_(false), aiDepth_(3), mode_(MainMenu) {
+    : QMainWindow(parent), game_(std::make_unique<ChessGame>()), stacked_(new QStackedWidget(this)),
+      ai_(nullptr), aiColor_(PieceColor::Black), aiThinking_(false), aiDepth_(3), mode_(MainMenu) {
     setCentralWidget(stacked_);
     setWindowTitle("中国象棋");
     setMinimumSize(600, 680);
 
-
     stacked_->addWidget(createMainMenu());
     stacked_->addWidget(createGameUI());
     stacked_->setCurrentIndex(0);
-}
-
-MainWindow::~MainWindow() {
-    delete game_;
-    delete ai_;
 }
 
 QWidget* MainWindow::createMainMenu() {
@@ -36,7 +31,6 @@ QWidget* MainWindow::createMainMenu() {
     auto* layout = new QVBoxLayout(page);
     layout->setAlignment(Qt::AlignCenter);
 
-    // 标题
     QLabel* title = new QLabel("中 国 象 棋");
     QFont titleFont("KaiTi, SimSun", 36, QFont::Bold);
     title->setFont(titleFont);
@@ -44,7 +38,6 @@ QWidget* MainWindow::createMainMenu() {
     title->setStyleSheet("color: #8B0000; padding: 20px;");
     layout->addWidget(title);
 
-    // 副标题
     QLabel* subtitle = new QLabel("XIANGQI CHESS");
     subtitle->setFont(QFont("Arial", 14));
     subtitle->setAlignment(Qt::AlignCenter);
@@ -53,7 +46,6 @@ QWidget* MainWindow::createMainMenu() {
 
     layout->addSpacing(20);
 
-    // 开始游戏按钮组
     auto* btnGroup = new QGroupBox("游戏模式");
     btnGroup->setStyleSheet("QGroupBox { font-size: 16px; font-weight: bold; padding: 15px; }");
     auto* btnLayout = new QVBoxLayout(btnGroup);
@@ -103,7 +95,6 @@ QWidget* MainWindow::createMainMenu() {
     layout->addWidget(btnGroup);
     layout->addSpacing(30);
 
-    // 退出按钮
     auto* exitBtn = new QPushButton("退出游戏");
     exitBtn->setMinimumHeight(40);
     exitBtn->setStyleSheet(
@@ -121,7 +112,6 @@ QWidget* MainWindow::createMainMenu() {
 
     layout->addStretch();
 
-    // 底部说明
     QLabel* footer = new QLabel("基于 Qt6 + C++ 开发 | 支持双人对战与人机对战");
     footer->setAlignment(Qt::AlignCenter);
     footer->setStyleSheet("color: #999; font-size: 11px; padding: 10px;");
@@ -133,18 +123,13 @@ QWidget* MainWindow::createMainMenu() {
 void MainWindow::onLocalPlay() {
     mode_ = LocalTwoPlayer;
     game_->init();
-    ai_ = nullptr;
+    ai_.reset();
     stacked_->setCurrentIndex(1);
-    boardWidget_->selected_ = {-1, -1};
-    boardWidget_->legalMoves_.clear();
-    boardWidget_->lastMoveFrom = {-1, -1};
-    boardWidget_->lastMoveTo = {-1, -1};
-    boardWidget_->update();
+    boardWidget_->resetSelection();
     updateStatus();
 }
 
 void MainWindow::onAiPlay() {
-    // 创建模式选择对话框
     auto* dialog = new QDialog(this);
     dialog->setWindowTitle("人机对战 - 选择模式");
     dialog->setMinimumWidth(400);
@@ -261,31 +246,23 @@ void MainWindow::onAiPlay() {
 void MainWindow::startAiGame() {
     mode_ = PlayerVsAI;
     game_->init();
-    delete ai_;
-    ai_ = new AI(aiColor_);
+    ai_ = std::make_unique<AI>(aiColor_);
     ai_->setDepth(aiDepth_);
     stacked_->setCurrentIndex(1);
-    boardWidget_->selected_ = {-1, -1};
-    boardWidget_->legalMoves_.clear();
-    boardWidget_->lastMoveFrom = {-1, -1};
-    boardWidget_->lastMoveTo = {-1, -1};
-    boardWidget_->update();
+    boardWidget_->resetSelection();
     updateStatus();
 
-    // 如果AI先手，自动走棋
     if (game_->getCurrentTurn() == aiColor_) {
         QTimer::singleShot(500, this, &MainWindow::onAiThink);
     }
 }
 
 QWidget* MainWindow::createGameUI() {
-    // 这个只创建一次，返回stacked_中的第二个页面
     auto* page = new QWidget();
     auto* layout = new QVBoxLayout(page);
     layout->setContentsMargins(5, 5, 5, 5);
     layout->setSpacing(5);
 
-    // 顶部栏
     auto* topBar = new QHBoxLayout();
 
     auto* backBtn = new QPushButton("← 返回");
@@ -343,12 +320,10 @@ QWidget* MainWindow::createGameUI() {
 
     layout->addLayout(topBar);
 
-    // 棋盘
-    boardWidget_ = new BoardWidget(game_, this);
+    boardWidget_ = new BoardWidget(game_.get(), this);
     boardWidget_->setMinimumSize(560, 620);
     layout->addWidget(boardWidget_);
 
-    // 连接信号
     connect(boardWidget_, &BoardWidget::moveMade, this, &MainWindow::onMoveMade);
 
     return page;
@@ -380,29 +355,31 @@ void MainWindow::updateStatus() {
     }
 }
 
+void MainWindow::showGameOver() {
+    PieceColor winner = game_->getWinner();
+    QString msg;
+    if (mode_ == PlayerVsAI) {
+        if (winner == aiColor_) {
+            msg = "AI获胜！";
+        } else {
+            msg = "恭喜你，你赢了！";
+        }
+    } else {
+        msg = (winner == PieceColor::Red) ? "红方获胜！" : "黑方获胜！";
+    }
+    statusLabel_->setText(msg);
+    QMessageBox::information(this, "游戏结束", msg);
+}
+
 void MainWindow::onMoveMade(const Move& move) {
     Q_UNUSED(move);
     updateStatus();
 
-    // 检查游戏是否结束
     if (game_->isGameOver()) {
-        PieceColor winner = game_->getWinner();
-        QString msg;
-        if (mode_ == PlayerVsAI) {
-            if (winner == aiColor_) {
-                msg = "AI获胜！";
-            } else {
-                msg = "恭喜你，你赢了！";
-            }
-        } else {
-            msg = (winner == PieceColor::Red) ? "红方获胜！" : "黑方获胜！";
-        }
-        statusLabel_->setText(msg);
-        QMessageBox::information(this, "游戏结束", msg);
+        showGameOver();
         return;
     }
 
-    // AI模式：AI走棋
     if (mode_ == PlayerVsAI && ai_ && !game_->isGameOver()) {
         if (game_->getCurrentTurn() == aiColor_) {
             onAiThink();
@@ -421,11 +398,7 @@ void MainWindow::onAiThink() {
     Move aiMove = ai_->getBestMove(*game_);
     aiThinking_ = false;
 
-    if (aiMove.fromRow == 0 && aiMove.fromCol == 0 &&
-        aiMove.toRow == 0 && aiMove.toCol == 0) {
-        // 无合法走法
-        return;
-    }
+    if (aiMove.isNull()) return;
 
     game_->makeMove(aiMove);
     boardWidget_->lastMoveFrom = QPoint(aiMove.fromCol, aiMove.fromRow);
@@ -434,36 +407,18 @@ void MainWindow::onAiThink() {
 
     updateStatus();
 
-    // 检查游戏是否结束
     if (game_->isGameOver()) {
-        PieceColor winner = game_->getWinner();
-        QString msg;
-        if (mode_ == PlayerVsAI) {
-            if (winner == aiColor_) {
-                msg = "AI获胜！";
-            } else {
-                msg = "恭喜你，你赢了！";
-            }
-        } else {
-            msg = (winner == PieceColor::Red) ? "红方获胜！" : "黑方获胜！";
-        }
-        statusLabel_->setText(msg);
-        QMessageBox::information(this, "游戏结束", msg);
+        showGameOver();
     }
 }
 
 void MainWindow::onNewGame() {
     game_->reset();
     if (mode_ == PlayerVsAI && ai_) {
-        delete ai_;
-        ai_ = new AI(aiColor_);
+        ai_ = std::make_unique<AI>(aiColor_);
         ai_->setDepth(aiDepth_);
     }
-    boardWidget_->selected_ = {-1, -1};
-    boardWidget_->legalMoves_.clear();
-    boardWidget_->lastMoveFrom = {-1, -1};
-    boardWidget_->lastMoveTo = {-1, -1};
-    boardWidget_->update();
+    boardWidget_->resetSelection();
     updateStatus();
 
     if (mode_ == PlayerVsAI && game_->getCurrentTurn() == aiColor_) {
@@ -476,10 +431,8 @@ void MainWindow::onUndo() {
     if (history.isEmpty()) return;
 
     if (mode_ == LocalTwoPlayer) {
-        // 双人模式：撤销一步
         game_->undoMove();
     } else if (mode_ == PlayerVsAI && ai_) {
-        // AI模式：撤销两步（玩家一步 + AI一步）
         if (history.size() >= 2) {
             game_->undoMove();
             game_->undoMove();

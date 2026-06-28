@@ -14,20 +14,20 @@ public:
     QPoint lastMoveFrom;
     QPoint lastMoveTo;
 
-    // These need to be accessible from MainWindow for reset
-    QPoint selected_;
-    QVector<Move> legalMoves_;
+    void resetSelection();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
-    void mouseMoveEvent(QMouseEvent* event) override;
     QSize sizeHint() const override;
 
 private:
     ChessGame* game_;
     int cellSize_;
     int margin_;
+
+    QPoint selected_;
+    QVector<Move> legalMoves_;
 
     void drawBoard(QPainter& painter);
     void drawPieces(QPainter& painter);
